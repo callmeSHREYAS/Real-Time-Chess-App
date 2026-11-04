@@ -31,7 +31,7 @@ const PIECE_UNICODE = {
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 const FINISHED_STATUSES = ['checkmate-white', 'checkmate-black', 'stalemate']
 
-export default function PvpChessBoard({ snapshot, onSubmitMove, error }) {
+export default function PvpChessBoard({ snapshot, onSubmitMove, error, readOnly = false }) {
     const [selected, setSelected] = useState(null)
     const [legalSquares, setLegalSquares] = useState([])
     const [pendingPromotion, setPendingPromotion] = useState(null)
@@ -49,7 +49,9 @@ export default function PvpChessBoard({ snapshot, onSubmitMove, error }) {
         opponentName,
     } = snapshot
 
-    const canMove = currentTurn === yourColor && !FINISHED_STATUSES.includes(gameStatus)
+    const canMove = !readOnly
+        && currentTurn === yourColor
+        && !FINISHED_STATUSES.includes(gameStatus)
 
     function selectSquare(index) {
         if (!canMove || pendingPromotion) return
@@ -122,7 +124,12 @@ export default function PvpChessBoard({ snapshot, onSubmitMove, error }) {
 
             <div style={styles.statusBar}>
                 {error && <span style={styles.statusCheck}>{error}</span>}
-                {!error && !gameStatus && (
+                {!error && readOnly && !gameStatus && (
+                    <span style={styles.statusNormal}>
+                        Spectating - {currentTurn === Color.White ? 'White' : 'Black'} to move
+                    </span>
+                )}
+                {!error && !readOnly && !gameStatus && (
                     <span style={styles.statusNormal}>
                         {currentTurn === yourColor ? 'Your turn' : "Opponent's turn"}
                     </span>

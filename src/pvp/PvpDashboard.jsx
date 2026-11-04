@@ -5,6 +5,7 @@ export default function PvpDashboard() {
   const location = useLocation()
   const navigate = useNavigate()
   const [name, setName] = useState('')
+  const [spectateMatchId, setSpectateMatchId] = useState('')
   const [error, setError] = useState('')
   const matchEndReason = location.state?.matchEndReason
 
@@ -16,6 +17,17 @@ export default function PvpDashboard() {
     }
 
     navigate('/pvp/quick', { state: { name: trimmedName } })
+  }
+
+  function spectateMatch(event) {
+    event.preventDefault()
+    const trimmedMatchId = spectateMatchId.trim()
+    if (!trimmedMatchId) {
+      setError('Enter a match ID to spectate.')
+      return
+    }
+
+    navigate('/pvp/spectate', { state: { matchId: trimmedMatchId } })
   }
 
   return (
@@ -52,6 +64,22 @@ export default function PvpDashboard() {
             Vs Friend
           </button>
         </div>
+
+        <form style={styles.spectateForm} onSubmit={spectateMatch}>
+          <label style={styles.nameField}>
+            <span style={styles.nameLabel}>Spectate a match</span>
+            <input
+              value={spectateMatchId}
+              onChange={event => {
+                setSpectateMatchId(event.target.value)
+                setError('')
+              }}
+              placeholder="Enter match ID"
+              style={styles.nameInput}
+            />
+          </label>
+          <button type="submit" style={styles.spectateButton}>Watch Match</button>
+        </form>
 
         <button type="button" style={styles.backButton} onClick={() => navigate('/')}>
           Back to Menu
@@ -136,6 +164,24 @@ const styles = {
     display: 'grid',
     gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     gap: '16px',
+  },
+  spectateForm: {
+    width: '100%',
+    display: 'flex',
+    alignItems: 'end',
+    gap: '12px',
+  },
+  spectateButton: {
+    minHeight: '48px',
+    padding: '0 16px',
+    border: '1px solid #b58863',
+    borderRadius: '6px',
+    backgroundColor: '#2a2a2a',
+    color: '#f0d9b5',
+    cursor: 'pointer',
+    fontFamily: 'monospace',
+    fontSize: '13px',
+    whiteSpace: 'nowrap',
   },
   primaryButton: {
     minHeight: '92px',

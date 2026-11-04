@@ -56,6 +56,7 @@ npm run cluster:down
 - Each match records the selected backend as its authoritative owner. Moves received by another backend are sent to that owner for validation and serialized processing.
 - Matchmaking selects an active game server from Redis heartbeats. Both clients receive the same match ID, selected server URL, and separate one-time handoff credentials.
 - Each client opens a new Socket.IO connection to the selected server. The game server validates the credential, transfers the player's active socket registration, joins the socket to the room named by the match ID, and sends the initial game state. The matchmaking socket is closed only after the new connection authenticates.
+- To spectate, enter a match ID on the PvP dashboard. The initial Socket.IO server resolves the match owner from `pvp:games` and redirects the viewer to it; the owner sends the current board and subsequent game snapshots until the viewer leaves or the match ends.
 - The Socket.IO Redis adapter forwards room and server-side events between backend containers.
 - Clients use WebSocket-only transport through Nginx, so HTTP long-polling session affinity is not required.
 - Match creation atomically claims both queued players in Redis. Backend startup does not flush shared matchmaking or game keys.

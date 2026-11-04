@@ -10,6 +10,11 @@ import {
     recoverQueuedPlayer,
 } from './failoverService.js'
 import {
+    endSpectating,
+    publishSpectatorState,
+    registerSpectateHandlers,
+} from './spectateService.js'
+import {
     closeDatabase,
     getDisconnectedUser,
     initializeDatabase,
@@ -162,6 +167,7 @@ function sendGameState(game) {
             gameServerUrl: getGameServerUrl(game),
         })
     }
+    publishSpectatorState(io, game, snapshot)
 }
 
 async function pairPlayers() {
@@ -269,6 +275,7 @@ async function pairPlayers() {
 }
 
 async function endGame(game, leavingSocketId = null, reason = 'Match ended') {
+    endSpectating(io, game.matchId, reason, getGameSnapshot(game))
     const socketIds = game.players.map(player => player.socketId).filter(Boolean)
     const allPlayersDisconnected = game.players.every(player => player.disconnectedAt != null)
     if (!allPlayersDisconnected) {
@@ -621,6 +628,12 @@ io.on('owner-request', (request, acknowledge) => {
 
 io.on('connection', socket => {
     console.log(`Socket connected: server=${SERVER_ID} port=${PORT} socket=${socket.id}`)
+    registerSpectateHandlers(io, socket, {
+        getGame,
+        getGameServerUrl,
+        getGameSnapshot,
+        serverId: SERVER_ID,
+    })
 
     socket.on('authenticate-match', credentials => queueSocketEvent(async () => {
         try {
