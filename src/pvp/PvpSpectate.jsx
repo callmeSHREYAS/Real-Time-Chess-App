@@ -76,8 +76,9 @@ export default function PvpSpectate() {
         setError(reason || 'Could not spectate this match.')
         setMessage('')
       })
-      socket.on('spectate-ended', ({ reason }) => {
+      socket.on('spectate-ended', ({ reason }, acknowledge) => {
         setMessage(reason || 'This match has ended.')
+        acknowledge?.()
       })
       socket.on('connect_error', () => {
         pendingUrl = null

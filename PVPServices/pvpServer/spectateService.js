@@ -60,8 +60,16 @@ export function publishSpectatorState(io, game, snapshot) {
     io.to(getSpectatorRoom(game.matchId)).emit('spectate-state', snapshot)
 }
 
-export function endSpectating(io, matchId, reason, snapshot) {
+export async function endSpectating(io, matchId, reason, snapshot) {
+    const room = getSpectatorRoom(matchId)
     if (snapshot) publishSpectatorState(io, { matchId }, snapshot)
-    io.to(getSpectatorRoom(matchId)).emit('spectate-ended', { reason })
-    io.in(getSpectatorRoom(matchId)).socketsLeave(getSpectatorRoom(matchId))
+    try {
+        await new Promise(resolve => {
+            io.in(room)
+                .timeout(1500)
+                .emit('spectate-ended', { reason }, resolve)
+        })
+    } finally {
+        await io.in(room).disconnectSockets(true)
+    }
 }

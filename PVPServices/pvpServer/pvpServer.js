@@ -275,7 +275,7 @@ async function pairPlayers() {
 }
 
 async function endGame(game, leavingSocketId = null, reason = 'Match ended') {
-    endSpectating(io, game.matchId, reason, getGameSnapshot(game))
+    await endSpectating(io, game.matchId, reason, getGameSnapshot(game))
     const socketIds = game.players.map(player => player.socketId).filter(Boolean)
     const allPlayersDisconnected = game.players.every(player => player.disconnectedAt != null)
     if (!allPlayersDisconnected) {
