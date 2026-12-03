@@ -4,50 +4,47 @@ function getSpectatorRoom(matchId) {
 
 export function registerSpectateHandlers(
     socket,
-    { getGame },
+    { getGame, getSpectatorSnapshot },
 ) {
     socket.on('spectate', async (payload = {}) => {
         const requestedMatchId = typeof payload?.matchId === 'string'
             ? payload.matchId.trim()
             : ''
         if (!requestedMatchId) {
-            socket.emit('spectate-error', { reason: 'Enter a valid match ID.' })
+            socket.emit('spectate-error', { reason: 'not_found' })
             return
         }
 
         let joinedMatchId
         try {
-            const game = await getGame(requestedMatchId)
-            if (!game) {
-                socket.emit('spectate-error', { reason: 'That match could not be found.' })
-                return
-            }
-
             const previousMatchId = socket.data.spectatingMatchId
-            if (previousMatchId && previousMatchId !== game.matchId) {
+            if (previousMatchId && previousMatchId !== requestedMatchId) {
                 await socket.leave(getSpectatorRoom(previousMatchId))
             }
 
-            await socket.join(getSpectatorRoom(game.matchId))
-            socket.data.spectatingMatchId = game.matchId
-            joinedMatchId = game.matchId
+            await socket.join(getSpectatorRoom(requestedMatchId))
+            socket.data.spectatingMatchId = requestedMatchId
+            joinedMatchId = requestedMatchId
 
-            const snapshot = await getGame(game.matchId)
+            const game = await getGame(requestedMatchId)
+            const snapshot = game
+                ? createSpectatorSnapshot(game)
+                : await getSpectatorSnapshot(requestedMatchId)
             if (!snapshot) {
-                await socket.leave(getSpectatorRoom(game.matchId))
+                await socket.leave(getSpectatorRoom(requestedMatchId))
                 delete socket.data.spectatingMatchId
-                socket.emit('spectate-error', { reason: 'That match could not be found.' })
+                socket.emit('spectate-error', { reason: 'not_found' })
                 return
             }
 
-            socket.emit('spectate-snapshot', getSpectatorSnapshot(snapshot))
+            socket.emit('spectate-snapshot', snapshot)
         } catch (error) {
             if (joinedMatchId) {
                 await socket.leave(getSpectatorRoom(joinedMatchId))
                 delete socket.data.spectatingMatchId
             }
             console.error(`Could not join spectating session for ${requestedMatchId}:`, error)
-            socket.emit('spectate-error', { reason: 'Could not load this match right now.' })
+            socket.emit('spectate-error', { reason: 'unavailable' })
         }
     })
 
@@ -65,7 +62,7 @@ export function registerSpectateHandlers(
     })
 }
 
-function getSpectatorSnapshot(game, status = game.gameStatus) {
+export function createSpectatorSnapshot(game, status = game.gameStatus) {
     return {
         matchId: game.matchId,
         board: game.board,
@@ -77,13 +74,19 @@ function getSpectatorSnapshot(game, status = game.gameStatus) {
 export function publishSpectatorState(io, game, status = game.gameStatus) {
     io.to(getSpectatorRoom(game.matchId)).emit(
         'spectate-move',
-        getSpectatorSnapshot(game, status),
+        createSpectatorSnapshot(game, status),
     )
+}
+
+export function getSpectatorEndStatus(game) {
+    return ['checkmate-white', 'checkmate-black', 'stalemate'].includes(game.gameStatus)
+        ? game.gameStatus
+        : 'ended'
 }
 
 export async function endSpectating(io, game, reason) {
     const room = getSpectatorRoom(game.matchId)
-    publishSpectatorState(io, game, game.gameStatus ?? reason)
+    publishSpectatorState(io, game, getSpectatorEndStatus(game))
     try {
         await new Promise(resolve => {
             io.in(room)

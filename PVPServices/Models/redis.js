@@ -5,6 +5,7 @@ const QUEUE_KEY = 'pvp:queue'
 const PLAYERS_KEY = 'pvp:players'
 const SESSION_PLAYERS_KEY = 'pvp:players-by-session-token'
 const GAMES_KEY = 'pvp:games'
+const SPECTATOR_SNAPSHOT_PREFIX = 'pvp:spectator-snapshot:'
 const SERVER_COUNTER_KEY = 'pvp:game-server-selection'
 const HANDOFF_TOKEN_PREFIX = 'pvp:handoff:'
 
@@ -233,6 +234,19 @@ function deserializeGame(serializedGame) {
 export async function getGame(matchId) {
     const game = await redis.hGet(GAMES_KEY, matchId)
     return game ? deserializeGame(game) : null
+}
+
+export async function saveSpectatorSnapshot(snapshot) {
+    await redis.set(
+        `${SPECTATOR_SNAPSHOT_PREFIX}${snapshot.matchId}`,
+        JSON.stringify(snapshot),
+        { EX: 300 },
+    )
+}
+
+export async function getSpectatorSnapshot(matchId) {
+    const snapshot = await redis.get(`${SPECTATOR_SNAPSHOT_PREFIX}${matchId}`)
+    return snapshot ? JSON.parse(snapshot) : null
 }
 
 export async function setGame(game) {
