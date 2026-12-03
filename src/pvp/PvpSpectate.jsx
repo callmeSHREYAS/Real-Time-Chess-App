@@ -4,14 +4,19 @@ import { io } from 'socket.io-client'
 import { Color } from '../computer/engine/board.js'
 import PvpChessBoard from './PvpChessBoard'
 
-function getViewerSnapshot(game) {
-  const whitePlayer = game.players.find(player => player.color === Color.White)
-  const blackPlayer = game.players.find(player => player.color === Color.Black)
+function getViewerSnapshot({ matchId, board, turn, status }) {
   return {
-    ...game,
+    matchId,
+    board,
+    currentTurn: turn,
+    gameStatus: status,
     yourColor: Color.White,
-    yourName: whitePlayer?.name || 'White',
-    opponentName: blackPlayer?.name || 'Black',
+    yourName: 'White',
+    opponentName: 'Black',
+    gameState: {},
+    enPassantSquare: null,
+    capturedWhite: [],
+    capturedBlack: [],
   }
 }
 
@@ -48,16 +53,8 @@ export default function PvpSpectate() {
       })
       pendingSocketRef.current = socket
 
-      socket.on('connect', () => socket.emit('spectate-join', { matchId: requestedMatchId }))
-      socket.on('spectate-redirect', ({ serverUrl, matchId: redirectedMatchId }) => {
-        if (!serverUrl || !redirectedMatchId) {
-          setError('The game server returned an invalid redirect.')
-          return
-        }
-        if (!activeSocket) activeSocket = socket
-        connect(serverUrl, redirectedMatchId)
-      })
-      socket.on('spectate-state', game => {
+      socket.on('connect', () => socket.emit('spectate', { matchId: requestedMatchId }))
+      socket.on('spectate-snapshot', game => {
         const previousSocket = activeSocket
         activeSocket = socket
         socketRef.current = socket
@@ -71,6 +68,10 @@ export default function PvpSpectate() {
           previousSocket.emit('spectate-leave')
           previousSocket.disconnect()
         }
+      })
+      socket.on('spectate-move', game => {
+        setSnapshot(getViewerSnapshot(game))
+        setMatchId(game.matchId)
       })
       socket.on('spectate-error', ({ reason }) => {
         setError(reason || 'Could not spectate this match.')
@@ -113,7 +114,7 @@ export default function PvpSpectate() {
     const socket = socketRef.current
     if (socket?.connected) {
       socket.emit('spectate-leave')
-      socket.emit('spectate-join', { matchId: requestedMatchId })
+      socket.emit('spectate', { matchId: requestedMatchId })
       return
     }
 

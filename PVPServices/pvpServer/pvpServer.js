@@ -167,7 +167,6 @@ function sendGameState(game) {
             gameServerUrl: getGameServerUrl(game),
         })
     }
-    publishSpectatorState(io, game, snapshot)
 }
 
 async function pairPlayers() {
@@ -275,7 +274,7 @@ async function pairPlayers() {
 }
 
 async function endGame(game, leavingSocketId = null, reason = 'Match ended') {
-    await endSpectating(io, game.matchId, reason, getGameSnapshot(game))
+    await endSpectating(io, game, reason)
     const socketIds = game.players.map(player => player.socketId).filter(Boolean)
     const allPlayersDisconnected = game.players.every(player => player.disconnectedAt != null)
     if (!allPlayersDisconnected) {
@@ -583,6 +582,7 @@ async function processOwnerRequest(request) {
         return { ok: true }
     }
 
+    publishSpectatorState(io, game)
     sendGameState(game)
     return { ok: true }
 }
@@ -628,11 +628,8 @@ io.on('owner-request', (request, acknowledge) => {
 
 io.on('connection', socket => {
     console.log(`Socket connected: server=${SERVER_ID} port=${PORT} socket=${socket.id}`)
-    registerSpectateHandlers(io, socket, {
+    registerSpectateHandlers(socket, {
         getGame,
-        getGameServerUrl,
-        getGameSnapshot,
-        serverId: SERVER_ID,
     })
 
     socket.on('authenticate-match', credentials => queueSocketEvent(async () => {
@@ -817,9 +814,14 @@ io.on('connection', socket => {
     socket.on('submit-move', payload => queueSocketEvent(async () => {
         const player = await getPlayer(socket.id)
         const game = player?.matchId ? await getGame(player.matchId) : null
+        const isMatchPlayer = game?.players.some(matchPlayer => (
+            matchPlayer.socketId === socket.id
+            && matchPlayer.sessionToken === player?.sessionToken
+            && matchPlayer.color === player?.color
+        ))
 
-        if (!game) {
-            reject(socket, 'You are not in an active match')
+        if (!isMatchPlayer) {
+            reject(socket, 'You are not an active player in this match')
             return
         }
 
