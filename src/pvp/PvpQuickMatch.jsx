@@ -133,13 +133,16 @@ export default function PvpQuickMatch() {
     }
 
     function connectToOwner(targetUrl, credentials, useHandoffToken) {
-      const normalizedUrl = new URL(targetUrl, window.location.origin).origin
+      const target = new URL(targetUrl, window.location.origin)
+      const basePath = target.pathname.replace(/\/$/, '')   // e.g. "/g/game-02"
+      const normalizedUrl = target.origin + basePath
       if (handoffTargetUrl === normalizedUrl) return
       handoffTargetUrl = normalizedUrl
       setMessage('Joining the match server...')
       setError('')
 
-      const gameSocket = io(normalizedUrl, {
+      const gameSocket = io(target.origin, {
+        path: `${basePath}/socket.io`,
         transports: ['websocket'],
         autoConnect: false,
         reconnection: false,
